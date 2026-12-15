@@ -1649,6 +1649,61 @@ class TestGroupScope:
 
         assert a_1.keys() == b_1.keys() and a_2.keys() == b_2.keys()
 
+    def test_group_name_with_brackets(self, pytester: pytest.Pytester) -> None:
+        test_file = """
+            import pytest
+            @pytest.mark.xdist_group("a]b")
+            def test_1():
+                pass
+            @pytest.mark.xdist_group("a]b")
+            def test_2():
+                pass
+            @pytest.mark.xdist_group("a]b")
+            def test_3():
+                pass
+            @pytest.mark.xdist_group("a]b")
+            def test_4():
+                pass
+        """
+        pytester.makepyfile(test_a=test_file)
+        result = pytester.runpytest("-n2", "--dist=loadgroup", "-v")
+        workers = get_workers_and_test_count_by_prefix(
+            "test_a.py::test_", result.outlines
+        )
+        result.assert_outcomes(passed=4)
+        assert workers in ({"gw0": 4}, {"gw1": 4})
+
+    def test_group_names_with_at_signs_are_distinct(
+        self, pytester: pytest.Pytester
+    ) -> None:
+        test_file = """
+            import pytest
+            @pytest.mark.xdist_group("x@b")
+            def test_x1():
+                pass
+            @pytest.mark.xdist_group("x@b")
+            def test_x2():
+                pass
+            @pytest.mark.xdist_group("y@b")
+            def test_y1():
+                pass
+            @pytest.mark.xdist_group("y@b")
+            def test_y2():
+                pass
+        """
+        pytester.makepyfile(test_a=test_file)
+        result = pytester.runpytest("-n2", "--dist=loadgroup", "-v")
+        x_workers = get_workers_and_test_count_by_prefix(
+            "test_a.py::test_x", result.outlines
+        )
+        y_workers = get_workers_and_test_count_by_prefix(
+            "test_a.py::test_y", result.outlines
+        )
+        result.assert_outcomes(passed=4)
+        assert x_workers in ({"gw0": 2}, {"gw1": 2})
+        assert y_workers in ({"gw0": 2}, {"gw1": 2})
+        assert x_workers != y_workers
+
     def test_multiple_group_marks(self, pytester: pytest.Pytester) -> None:
         test_file = """
             import pytest

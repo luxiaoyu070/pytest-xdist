@@ -259,8 +259,7 @@ class LoadScopeScheduling:
 
         - ``DSession.worker_testreport``.
         """
-        nodeid = self.registered_collections[node][item_index]
-        scope = self._split_scope(nodeid)
+        scope = self._scope_for_item(node, item_index)
 
         self.assigned_work[node][scope][item_index] = True
         self._reschedule(node)
@@ -322,6 +321,10 @@ class LoadScopeScheduling:
             example/loadsuite/epsilon/__init__.py
         """
         return nodeid.rsplit("::", 1)[0]
+
+    def _scope_for_item(self, node: WorkerController, item_index: int) -> str:
+        """Return the scheduling scope for the given item on a node."""
+        return self._split_scope(self.registered_collections[node][item_index])
 
     def _pending_of(self, workload: dict[str, dict[int, bool]]) -> int:
         """Return the number of pending tests in a workload."""
@@ -389,14 +392,15 @@ class LoadScopeScheduling:
             return
 
         # Collections are identical, create the final list of items
-        self.collection = list(next(iter(self.registered_collections.values())))
+        collection_node, collection = next(iter(self.registered_collections.items()))
+        self.collection = list(collection)
         if not self.collection:
             return
 
         # Determine chunks of work (scopes)
         unsorted_workqueue: dict[str, dict[int, bool]] = {}
-        for item_index, nodeid in enumerate(self.collection):
-            scope = self._split_scope(nodeid)
+        for item_index in range(len(self.collection)):
+            scope = self._scope_for_item(collection_node, item_index)
             work_unit = unsorted_workqueue.setdefault(scope, {})
             # Nodeids need not be unique. Preserve each collected occurrence.
             work_unit[item_index] = False

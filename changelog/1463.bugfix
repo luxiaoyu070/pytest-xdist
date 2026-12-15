@@ -1,0 +1,1 @@
+Group ``loadgroup`` tests using the worker-reported group names instead of parsing ``@``/``]`` suffixes from node ids, fixing group names that contain ``]`` or ``@``.
